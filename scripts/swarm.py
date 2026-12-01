@@ -495,6 +495,12 @@ def cmd_run(a):
     LOGS.mkdir(parents=True, exist_ok=True)
     log = LOGS / f"{a.phase}-{a.task}-{a.model}-{now_ms()}.jsonl"
 
+    # finalize() diffs the worktree against this snapshot for the run's file count: Grok reports none,
+    # and OpenCode's session summary can be empty (2.2.5 leaves it so) and counts the whole session
+    base = (_git_out(dir_path, "rev-parse", "HEAD") or "").strip()
+    files = _worktree_files(dir_path, base) if base else None
+    a._files_before = (base, files) if files is not None else None
+
     env_extra = None
     if driver == "grok":
         cmd, prompt_tmp = _grok_argv(a, model, dir_path, kind)
@@ -504,10 +510,6 @@ def cmd_run(a):
         env_extra = {"GROK_MEMORY": "0", "GROK_DISABLE_AUTOUPDATER": "1"}
         if kind == "research":
             env_extra["GROK_WEB_FETCH"] = "1"  # the config reference lists web_fetch as off by default; research needs it
-        # Grok reports no file count (OpenCode does), so finalize() diffs the worktree against this
-        base = (_git_out(dir_path, "rev-parse", "HEAD") or "").strip()
-        files = _worktree_files(dir_path, base) if base else None
-        a._files_before = (base, files) if files is not None else None
     else:
         prompt = Path(a.prompt_file).read_text() if a.prompt_file else a.prompt
         # opencode v2 removed `run --dir`; the worker's directory comes from
@@ -604,10 +606,6 @@ def finalize(a, kind, start, wall, code, timed_out, log):
         metrics = {"cost": cost, "tokens_in": u["input_tokens"], "tokens_out": u["output_tokens"],
                    "tokens_reasoning": u["reasoning_tokens"], "cache_read": u["cache_read_input_tokens"],
                    "model_s": 0.0, "messages": gl["num_turns"]}
-        before = getattr(a, "_files_before", None)
-        after = _worktree_files(_resolve_dir(a.dir), before[0]) if before else None
-        if after is not None:  # left out, like a missing OpenCode session, when git couldn't be read
-            metrics["files_changed"] = _files_changed(before[1], after)
         if cost is None:
             metrics["cost_unknown"] = True  # never silently 0 -- the server just didn't report one
         hit_max_turns = gl["stopReason"] == "max_turn_requests"
@@ -617,6 +615,10 @@ def finalize(a, kind, start, wall, code, timed_out, log):
             found = re.findall(r'"sessionID"\s*:\s*"(ses_[A-Za-z0-9]+)"', log.read_text())
             sid = found[0] if found else None
         metrics = session_metrics(sid, start) if sid else {}
+    before = getattr(a, "_files_before", None)  # unset for `recover`: OpenCode's summary count stays
+    after = _worktree_files(_resolve_dir(a.dir), before[0]) if before else None
+    if after is not None:  # left out (Grok) or the session's count kept (OpenCode) when git couldn't be read
+        metrics["files_changed"] = _files_changed(before[1], after)
 
     failed = (code != 0) or hit_max_turns
     outcome = "timeout" if timed_out else ("error" if failed else "ok")

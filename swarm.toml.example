@@ -115,6 +115,17 @@ name = "DeepSeek V4.1 Flash"
 # driver = "opencode"
 # role = ""
 
+# A local model on your own machine, through an OpenCode provider you define (here "mini": an oMLX server on a Mac
+# reached over an ssh tunnel; see knowledge/opencode-models.md "Local models"). Nothing leaves your machines, so
+# trains_on_prompts = false is true by construction. ONE RUN AT A TIME: a second concurrent session is refused by the
+# server's memory guard. Pair it with a cloud reviewer: local review was not reliable in testing (2026-11-30).
+# [[models]]
+# key = "qwen36mini"
+# id = "mini/qwen36"
+# name = "Qwen3.6 35B-A3B (local)"
+# trains_on_prompts = false
+# role = "local worker; one run at a time; review with a cloud model"
+
 # Claude Haiku 5.5 through OpenRouter, the same route as the other roster models. Cheap, fast; good for scribing,
 # triage and routine work. Not free: trains_on_prompts stays unset (= may train) until its terms are checked, so a
 # sensitive project refuses it.

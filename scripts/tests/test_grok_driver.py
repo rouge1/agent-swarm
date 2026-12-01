@@ -44,6 +44,12 @@ cap = os.environ.get("FAKE_OPENCODE_CAPTURE")
 if cap:
     with open(cap, "w") as f:
         json.dump(sys.argv[1:], f)
+for name, text in json.loads(os.environ.get("FAKE_OPENCODE_WRITE") or "{}").items():
+    if text is None:
+        os.remove(name)
+    else:
+        os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
+        open(name, "w").write(text)
 print(json.dumps({"part": {"type": "text", "text": "done"}}))
 """
 
@@ -470,6 +476,21 @@ class TestOpencodeBranchUnchanged(GrokDriverTestBase):
         i = oc_argv.index("--agent")
         self.assertEqual(oc_argv[i + 1], "swarm-research")
         self.assertEqual(oc_argv[oc_argv.index("-m") + 1], "openrouter/some-model:online")
+
+
+    def test_opencode_run_counts_the_files_it_wrote(self):
+        # OpenCode 2.2.5 leaves the session summary empty, so the count comes from the worktree snapshot
+        self.load()
+        cfg_path = self.ops / "swarm.toml"
+        cfg_path.write_text(cfg_path.read_text() + '\n[[models]]\nkey = "ocw"\nid = "mini/qwen36"\nname = "OC"\n')
+        swarm.load_config(cfg_path)
+        (self.wt / "earlier.py").write_text("left by an earlier round\n")
+        edits = {"src/new.py": "x = 1\n", "README.md": None}
+        a = swarm.build_parser().parse_args(["run", "b1", "t1", "ocw", "--dir", str(self.wt), "--prompt", "hi"])
+        with mock.patch.dict(os.environ, {"FAKE_OPENCODE_WRITE": json.dumps(edits)}):
+            with contextlib.redirect_stdout(io.StringIO()):
+                swarm.cmd_run(a)
+        self.assertEqual(self.last_ledger()["files_changed"], 2)
 
 
 class TestCostStatusToleratesNullCost(GrokDriverTestBase):

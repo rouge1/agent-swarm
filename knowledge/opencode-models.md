@@ -36,6 +36,31 @@ name = "GPT-6.1 Sol"                      # display name on the board and in rep
   (`references/grok-cli.md`), and `claude` is documentation only: those workers are Agent-tool subagents, and `run`
   refuses them.
 
+### Local models
+
+A model served on your own hardware is just another OpenCode provider. Tested 2026-11-30 on the M6 Mac mini:
+Qwen3.6-35B-A3B (MLX 4-bit) on an oMLX server, loopback only, API key, reached from the laptop by
+`ssh -f -N -L 18080:127.0.0.1:8080 macmini`.
+
+- **OpenCode provider** (`~/.config/opencode/opencode.jsonc`, v2 keys): under `providers`, an entry `mini` with
+  `package` `@opencode/ai/providers/openai-compatible`, `settings.baseURL` `http://127.0.0.1:18080/v1`,
+  `settings.apiKey` `{file:~/.config/opencode/mini-key}` (mode 600, no trailing newline),
+  `compatibility.reasoningField` `reasoning_content`, and a model `qwen36` with `modelID` `Qwen3.6-35B-A3B-4bit`,
+  tools on, limit 65,536 / 8,192, `body` temperature 0.6, top_p 0.95, top_k 20. `opencode models` then lists `mini/qwen36`.
+- **Roster:** `id = "mini/qwen36"`, `trains_on_prompts = false`. `run`, `--kind review`, `--session` fix rounds and the
+  ledger all work unchanged (cost 0; tokens and session id recorded).
+- **One run at a time.** The model fills most of the Mac's GPU memory; a second concurrent session is refused at once by
+  oMLX's prefill memory guard (the run ends with exit 1 in seconds). Never put two local runs in a bake-off at the same
+  time; run them one after another, or pair one local run with cloud models.
+- **Worker, not reviewer.** In testing it passed real tasks in 2–12 min, but its fixes had latent edge-case bugs and its
+  reviews missed most serious bugs and raised false alarms. A cloud review plus a `--session` fix round cut scenario
+  defects from 15 to 3 over three runs; a self-check alone left 11.
+- **Tunnel down = instant failure.** If the tunnel is not up, the run fails at once with a connection error; check it with
+  `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(cat ~/.config/opencode/mini-key)" http://127.0.0.1:18080/v1/models` (200).
+- **`files_changed`** comes from a worktree snapshot taken before and after the run, for every driver (fixed
+  2026-12-01). OpenCode 2.2.5 leaves its session summary empty, so before the fix OpenCode runs always logged 0.
+  `recover` has no snapshot and still uses the session summary.
+
 ## 2. Run a worker
 
 ```

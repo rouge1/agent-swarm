@@ -66,7 +66,7 @@ Add a row for every OpenCode version you check. Keep failures: they are the usef
 |---|---|---|---|
 | 2026-10 | 1.18 | Docs in `references/opencode-cli.md` | Verified with the OpenRouter provider |
 | 2026-10-22 | 2.0 | Web research (`:online` ids, `webfetch`) | See `references/opencode-cli.md` |
-| 2026-11-02 | 2.2.5 | Steps 1-4 with `openrouter/meta/muse-spark-1.3-contributor` | Pass. Listed by `opencode models`, replied "ok", `swarm.py run` exit 0 in 12 s, about $0.001 (not free), tokens and session recorded. `files_changed` read 0 although a new untracked file appeared; not investigated |
+| 2026-11-02 | 2.2.5 | Steps 1-4 with `openrouter/meta/muse-spark-1.3-contributor` | Pass. Listed by `opencode models`, replied "ok", `swarm.py run` exit 0 in 12 s, about $0.001 (not free), tokens and session recorded. `files_changed` read 0 although a new untracked file appeared (empty session summary; fixed 2026-12-01 with a worktree snapshot) |
 
 ## Known changes between versions
 
